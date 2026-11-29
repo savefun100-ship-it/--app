@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Msana Restaurant</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding-bottom: 100px; }
+    header { background: #1e293b; padding: 14px 16px; border-bottom: 1px solid #334155; position: sticky; top: 0; z-index: 50; }
+    header h1 { font-size: 19px; color: #f97316; }
+    header p { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px; background: #0f172a; position: sticky; top: 62px; z-index: 40; border-bottom: 1px solid #1e293b; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+    .tab.active { background: #f97316; color: #fff; border-color: #f97316; }
+    .menu-list { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .item-name { font-size: 15px; font-weight: 600; color: #f8fafc; }
+    .item-price { font-size: 13px; color: #f97316; margin-top: 4px; font-weight: 600; }
+    .qty-box { display: flex; align-items: center; gap: 10px; }
+    .qty-btn { background: #f97316; color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .qty-btn.minus { background: #334155; }
+    .qty-val { font-size: 15px; font-weight: 700; min-width: 18px; text-align: center; }
+    .cart-bar { position: fixed; bottom: 16px; left: 16px; right: 16px; background: #1e293b; border: 1px solid #22c55e; border-radius: 14px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 8px 24px rgba(0,0,0,0.5); z-index: 60; cursor: pointer; }
+    .cart-info { font-size: 14px; color: #cbd5e1; }
+    .cart-info strong { color: #f97316; font-size: 16px; }
+    .checkout-btn { background: #22c55e; color: #fff; border: none; padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100; align-items: flex-end; justify-content: center; }
+    .modal.open { display: flex; }
+    .modal-sheet { background: #1e293b; width: 100%; max-width: 500px; border-radius: 20px 20px 0 0; padding: 20px; max-height: 90vh; overflow-y: auto; border-top: 1px solid #334155; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-header h2 { font-size: 18px; color: #f8fafc; }
+    .close-btn { background: #334155; color: #fff; border: none; width: 30px; height: 30px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+    .summary-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; border-bottom: 1px solid #334155; }
+    label { display: block; font-size: 13px; color: #94a3b8; margin: 12px 0 6px; font-weight: 600; }
+    select, input { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 14px; }
+    .pay-box { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-top: 10px; font-size: 13px; }
+    .pay-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .pay-actions a, .pay-actions button { flex: 1; text-align: center; padding: 9px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; border: none; cursor: pointer; }
+    .ussd-btn { background: #22c55e; color: #fff; }
+    .copy-btn { background: #334155; color: #fff; }
+    .submit-btn { width: 100%; background: #f97316; color: #fff; border: none; padding: 14px; border-radius: 12px; font-size: 16px; font-weight: 700; margin-top: 16px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🍽️ Msana Restaurant</h1>
+    <p>ምሳና ሬስቶራንት — Tap + to add items</p>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="menu-list" id="menuList"></div>
+
+  <div class="cart-bar" onclick="openCheckout()">
+    <div class="cart-info"><span id="cartCount">0 items</span> • <strong id="cartTotal">0 ETB</strong></div>
+    <button type="button" class="checkout-btn">View Cart ➔</button>
+  </div>
+
+  <div class="modal" id="modal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>🛒 Order Summary</h2>
+        <button type="button" class="close-btn" onclick="closeCheckout()">✕</button>
+      </div>
+
+      <div id="modalItems"></div>
+
+      <div class="summary-row" style="font-weight:700; font-size:16px; border:none; margin-top:6px;">
+        <span>Total</span>
+        <span id="modalTotal" style="color:#f97316;">0 ETB</span>
+      </div>
+
+      <label>🪑 Table or Order Type</label>
+      <select id="tableSelect">
+        <option value="Takeaway">🛍️ Takeaway</option>
+        <option value="Delivery">🛵 Delivery</option>
+      </select>
+
+      <label>💳 Payment Method</label>
+      <select id="payMethod" onchange="togglePayBox()">
+        <option value="Telebirr USSD (*127# -> 0911043647)">📱 Telebirr (0911043647)</option>
+        <option value="Cash / At Table">💵 Pay Cash / At Table</option>
+      </select>
+
+      <div class="pay-box" id="telebirrBox">
+        📞 Msana Telebirr: <strong>0911043647</strong>
+        <div class="pay-actions">
+          <a href="tel:*127%23" class="ussd-btn">📲 Dial *127#</a>
+          <button type="button" class="copy-btn" onclick="copyTelebirr()">📋 Copy Number</button>
+        </div>
+      </div>
+
+      <label>✍️ Note / Delivery Phone (Optional)</label>
+      <input type="text" id="orderNote" placeholder="e.g. Less spicy, or delivery phone..." />
+
+      <button type="button" class="submit-btn" id="submitBtn" onclick="submitOrder()">✅ Confirm & Send Order</button>
+    </div>
+  </div>
+
+  <div id="order-status-banner" style="display:none; position:fixed; top:12px; left:12px; right:12px; z-index:9999; padding:16px; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.4);">
+    <button onclick="document.getElementById('order-status-banner').style.display='none'" style="float:right; background:none; border:none; font-size:18px; font-weight:bold; cursor:pointer; color:inherit;">✕</button>
+    <div id="banner-title" style="font-size:18px; font-weight:bold; margin-bottom:4px;"></div>
+    <div id="banner-subtitle" style="font-size:14px;"></div>
+  </div>
+    <script>
+    const tg = window.Telegram ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const CATEGORIES = [
+      { id: "c1", label: "🍳 ቁርስ (Breakfast)" },
+      { id: "c2", label: "🍝 ዋና ምግብ (Main)" },
+      { id: "c3", label: "🥩 ስጋ (Meat)" },
+      { id: "c5", label: "🥤 መጠጥ (Drinks)" }
+    ];
+
+    const MENU = [
+      { id: "m5", cat: "c1", name: "እንቁላል ፍርፍር", price: 250 },
+      { id: "m8", cat: "c1", name: "ስፔሻል ጨጨብሳ", price: 300 },
+      { id: "m11", cat: "c1", name: "ፍርፍር", price: 220 },
+      { id: "m14", cat: "c2", name: "ተጋቢኖ", price: 320 },
+      { id: "m17", cat: "c2", name: "ጎመን", price: 260 },
+      { id: "m20", cat: "c2", name: "ሶያ ጥብስ", price: 260 },
+      { id: "m23", cat: "c2", name: "ሩዝ ጥብስ በሶያ", price: 300 },
+      { id: "m26", cat: "c2", name: "ፓስታ በሶያ", price: 300 },
+      { id: "m3", cat: "c3", name: "ዱለት", price: 370 },
+      { id: "m28", cat: "c3", name: "ምንቸት", price: 350 },
+      { id: "m31", cat: "c3", name: "ቦዘና", price: 350 },
+      { id: "m34", cat: "c3", name: "ድርቆሽ በስጋ", price: 420 },
+      { id: "m37", cat: "c3", name: "ድርቆሽ በቅቤ", price: 330 },
+      { id: "d1", cat: "c5", name: "ውሀ Water 2L", price: 70 },
+      { id: "d4", cat: "c5", name: "ለስላሳ Softdrink", price: 80 },
+      { id: "d7", cat: "c5", name: "ስፔሻል ቢራ Special Beer", price: 110 }
+    ];
+
+    let activeCat = "c1";
+    const cart = {};
+
+    function initTables() {
+      const sel = document.getElementById("tableSelect");
+      for (let i = 1; i <= 15; i++) {
+        const o = document.createElement("option");
+        o.value = "Table " + i;
+        o.textContent = "🪑 Table " + i;
+        sel.insertBefore(o, sel.firstChild);
+      }
+      sel.selectedIndex = 0;
+    }
+
+    function renderTabs() {
+      document.getElementById("tabs").innerHTML = CATEGORIES.map(c =>
+        `<button type="button" class="tab ${c.id === activeCat ? 'active' : ''}" onclick="setCat('${c.id}')">${c.label}</button>`
+      ).join("");
+    }
+
+    function setCat(cid) {
+      activeCat = cid;
+      renderTabs();
+      renderMenu();
+    }
+
+    function renderMenu() {
+      document.getElementById("menuList").innerHTML = MENU.filter(m => m.cat === activeCat).map(item => {
+        const q = cart[item.id] || 0;
+        const mBtn = q > 0 ? `<button type="button" class="qty-btn minus" onclick="updateQty('${item.id}', -1)">−</button><span class="qty-val">${q}</span>` : "";
+        return `<div class="card"><div><div class="item-name">${item.name}</div><div class="item-price">${item.price} ETB</div></div><div class="qty-box">${mBtn}<button type="button" class="qty-btn" onclick="updateQty('${item.id}', 1)">+</button></div></div>`;
+      }).join("");
+    }
+
+    function updateQty(id, d) {
+      cart[id] = (cart[id] || 0) + d;
+      if (cart[id] <= 0) delete cart[id];
+      renderMenu();
+      updateCartBar();
+      if (document.getElementById("modal").classList.contains("open")) renderModalCart();
+    }
+
+    function getTotals() {
+      let c = 0, t = 0;
+      for (const id in cart) {
+        const m = MENU.find(x => x.id === id);
+        if (m) { c += cart[id]; t += m.price * cart[id]; }
+      }
+      return { count: c, total: t };
+    }
+
+    function updateCartBar() {
+      const t = getTotals();
+      document.getElementById("cartCount").textContent = `${t.count} item${t.count === 1 ? '' : 's'}`;
+      document.getElementById("cartTotal").textContent = `${t.total} ETB`;
+    }
+
+    function openCheckout() {
+      if (getTotals().count === 0) { alert("Please tap + to add items first."); return; }
+      renderModalCart();
+      document.getElementById("modal").classList.add("open");
+    }
+
+    function closeCheckout() {
+      document.getElementById("modal").classList.remove("open");
+    }
+
+    function renderModalCart() {
+      const t = getTotals();
+      let h = "";
+      for (const id in cart) {
+        const i = MENU.find(m => m.id === id);
+        if (i) {
+          h += `<div class="summary-row"><span>${i.name} × ${cart[id]}</span><span>${i.price * cart[id]} ETB</span></div>`;
+        }
+      }
+      document.getElementById("modalItems").innerHTML = h;
+      document.getElementById("modalTotal").textContent = `${t.total} ETB`;
+    }
+
+    function togglePayBox() {
+      const val = document.getElementById("payMethod").value;
+      document.getElementById("telebirrBox").style.display = val.indexOf("Telebirr") !== -1 ? "block" : "none";
+    }
+
+    function copyTelebirr() {
+      navigator.clipboard.writeText("0911043647");
+      alert("Copied: 0911043647");
+    }
+
+    
+    initTables();
+renderTabs();
+renderMenu();
+updateCartBar();
+
+    async function submitOrder() {
+      const t = getTotals();
+      if (t.count === 0) { alert("Please tap + to add items first."); return; }
+
+      const table = document.getElementById("tableSelect").value;
+      const payment = document.getElementById("payMethod").value;
+      const note = document.getElementById("orderNote").value.trim();
+
+      const lines = Object.keys(cart).map(id => {
+        const i = MENU.find(m => m.id === id);
+        return `• ${i.name} x${cart[id]} = ${i.price * cart[id]} ETB`;
+      });
+
+      const msg = [
+        "🍽️ NEW ORDER - Msana Restaurant",
+        `📍 Location: ${table}`,
+        `💳 Payment: ${payment}`,
+        note ? `📝 Note: ${note}` : "",
+        "",
+        ...lines,
+        "",
+        `💰 Total: ${t.total} ETB`
+      ].filter(Boolean).join("\n");
+
+      //Msanabot)
+      const orderLink = `https://t.me{encodeURIComponent(msg)}`;
+
+
+
+      if (tg && tg.openTelegramLink) {
+        tg.openTelegramLink(orderLink);
+        tg.close();
+      } else {
+        window.location.href = orderLink;
+      }
+    }
+initTables();
+renderTabs();
+renderMenu();
+updateCartBar();
+
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const status = (params.get("status") || "").toLowerCase();
+      const orderId = params.get("order_id") || "";
+      const table = params.get("table") || "";
+      const banner = document.getElementById("order-status-banner");
+      const title = document.getElementById("banner-title");
+      const subtitle = document.getElementById("banner-subtitle");
+      if (!banner || !status) return;
+
+      if (status === "confirmed" || status === "accepted") {
+        banner.style.display = "block";
+        banner.style.background = "#d1e7dd";
+        banner.style.color = "#0f5132";
+        banner.style.border = "2px solid #198754";
+        title.textContent = "✅ Order Confirmed by Kitchen!";
+        subtitle.textContent = `Order ${orderId ? "#" + orderId : ""} ${table ? "(" + table + ")" : ""} is being prepared.`;
+      } else if (status === "ready") {
+        banner.style.display = "block";
+        banner.style.background = "#fff3cd";
+        banner.style.color = "#664d03";
+        banner.style.border = "2px solid #ffc107";
+        title.textContent = "🍽️ Your Order is Ready!";
+        subtitle.textContent = `Order ${orderId ? "#" + orderId : ""} ${table ? "(" + table + ")" : ""} is ready to serve.`;
+      } else if (status === "rejected") {
+        banner.style.display = "block";
+        banner.style.background = "#f8d7da";
+        banner.style.color = "#842029";
+        banner.style.border = "2px solid #dc3545";
+        title.textContent = "❌ Order Could Not Be Accepted";
+        subtitle.textContent = `Order ${orderId ? "#" + orderId : ""} was rejected. Please contact staff.`;
+      }
+    })();
+  </script>
+</body>
+</html>
